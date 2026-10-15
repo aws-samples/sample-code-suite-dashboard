@@ -61,7 +61,7 @@ help:
 	@echo "                           Print the live /accounts API response."
 	@echo "  make untrack-account ALIAS=<short-label>"
 	@echo "                           Remove a tracked account entry from the central stack."
-	@echo "  make enable-org-tracking ROOT_ID=r-xxxx [REGIONS=us-east-1]"
+	@echo "  make enable-org-tracking ROOT_ID=r-xxxx ORG_ID=o-xxxxxxxxxx [REGIONS=us-east-1]"
 	@echo "                           Auto-discover every account in the AWS Organization"
 	@echo "                           via StackSets. New accounts onboard automatically."
 	@echo "  make disable-org-tracking"
@@ -333,10 +333,11 @@ REGIONS ?= us-east-1
 # PipelineDashboardReader StackSet across the org; the central stats Lambda
 # then auto-discovers accounts at runtime.
 enable-org-tracking: _require-pkg-bucket
-	@if [ -z "$(ROOT_ID)" ]; then \
-	  echo "Usage: make enable-org-tracking ROOT_ID=r-xxxx [REGIONS=us-east-1,us-west-2]"; \
+	@if [ -z "$(ROOT_ID)" ] || [ -z "$(ORG_ID)" ]; then \
+	  echo "Usage: make enable-org-tracking ROOT_ID=r-xxxx ORG_ID=o-xxxxxxxxxx [REGIONS=us-east-1,us-west-2]"; \
 	  echo ""; \
 	  echo "Find your org root ID: aws organizations list-roots --query 'Roots[0].Id' --output text"; \
+	  echo "Find your org ID:      aws organizations describe-organization --query 'Organization.Id' --output text"; \
 	  exit 1; \
 	fi
 	@echo ">> Enabling Organizations auto-discovery (OrgEnabled=true)..."
@@ -349,7 +350,7 @@ enable-org-tracking: _require-pkg-bucket
 	  --stack-name $(CFN_STACK_NAME) \
 	  --template-file $(CFN_DIR)/dashboard-backend/.packaged.yaml \
 	  --capabilities CAPABILITY_NAMED_IAM \
-	  --parameter-overrides OrgEnabled=true OrgRootId=$(ROOT_ID) "OrgRegions=$(REGIONS)" \
+	  --parameter-overrides OrgEnabled=true OrgRootId=$(ROOT_ID) OrgId=$(ORG_ID) "OrgRegions=$(REGIONS)" \
 	  --region $(CFN_REGION)
 
 disable-org-tracking: _require-pkg-bucket

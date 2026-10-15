@@ -263,13 +263,18 @@ access**).
 
    ```bash
    aws organizations list-roots --query 'Roots[0].Id' --output text
+   aws organizations describe-organization --query 'Organization.Id' --output text
    ```
 
 2. Deploy (or redeploy) the dashboard with organization tracking on, with
-   `CFN_PKG_BUCKET` set as in the [Quick start](#quick-start):
+   `CFN_PKG_BUCKET` set as in the [Quick start](#quick-start). Pass both the
+   organization root ID and the organization ID — the org ID scopes the stats
+   Lambda's cross-account `sts:AssumeRole` to accounts inside your organization
+   (`aws:ResourceOrgId`), so it can never assume a reader role in an account
+   outside your org:
 
    ```bash
-   make enable-org-tracking ROOT_ID=r-xxxx
+   make enable-org-tracking ROOT_ID=r-xxxx ORG_ID=o-xxxxxxxxxx
    ```
 
 3. Check it worked. Every account in the organization should be listed:

@@ -56,6 +56,17 @@ Parameters:
     Default: ""
     Description: Required when OrgEnabled=true. Organization root ID like "r-xxxx".
 
+  OrgId:
+    Type: String
+    Default: ""
+    Description: >
+      Required when OrgEnabled=true. Organization ID like "o-xxxxxxxxxx". Used
+      to scope the stats Lambda's cross-account sts:AssumeRole to reader roles
+      that live in accounts belonging to this organization (aws:ResourceOrgId),
+      so it can never assume a role in an account outside your org.
+    AllowedPattern: ^$|^o-[a-z0-9]{10,32}$
+    ConstraintDescription: Must be an AWS Organizations ID like o-xxxxxxxxxx, or blank.
+
   OrgRoleName:
     Type: String
     Default: PipelineDashboardReader
@@ -121,6 +132,15 @@ Parameters:
       routes are still deployed but return devops_agent_not_configured with a
       setup link, and no chat table or worker Lambda is created.
     AllowedPattern: ^$|^[A-Za-z0-9-]{1,128}$
+
+Rules:
+  OrgIdRequiredWhenOrgEnabled:
+    RuleCondition: !Equals [!Ref OrgEnabled, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref OrgId, ""]]
+        AssertDescription: OrgId (o-xxxxxxxxxx) is required when OrgEnabled is true so cross-account AssumeRole can be scoped to your organization.
+      - Assert: !Not [!Equals [!Ref OrgRootId, ""]]
+        AssertDescription: OrgRootId (r-xxxx) is required when OrgEnabled is true for the reader-role StackSet deployment targets.
 
 Mappings:
   DevOpsAgent:
@@ -674,15 +694,13 @@ Resources:
               - organizations:DescribeOrganization
               - organizations:ListAccountsForParent
             Resource: "*"
-          - Sid: AssumeOrgReaderEverywhere
+          - Sid: AssumeOrgReaderInOrgOnly
             Effect: Allow
             Action: sts:AssumeRole
             Resource: !Sub "arn:aws:iam::*:role/${OrgRoleName}"
-            # Condition omitted because OrgId is only knowable at runtime.
-            # CFN can't query Organizations at template-eval time, so we
-            # accept a slightly broader scope here. To tighten, add an
-            # aws:ResourceOrgID condition manually after deploy via an IAM
-            # role-policy update.
+            Condition:
+              StringEquals:
+                aws:ResourceOrgId: !Ref OrgId
 
   StatsLambda:
     Type: AWS::Lambda::Function
